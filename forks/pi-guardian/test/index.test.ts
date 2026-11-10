@@ -639,3 +639,27 @@ test("malformed permission config blocks even default-exempt reads", async () =>
 		else process.env.PI_CODING_AGENT_DIR = previousAgentDir;
 	}
 });
+
+test("disabled Guardian keeps hard sandbox denies and defers other exceptions", async () => {
+	const directory = await mkdtemp(join(tmpdir(), "pi-guardian-disabled-broker-"));
+	await writeFile(join(directory, "guardian.json"), JSON.stringify({ enabled: false }));
+	const previousAgentDir = process.env.PI_CODING_AGENT_DIR;
+	process.env.PI_CODING_AGENT_DIR = directory;
+	try {
+		const handlers = new Map<string, Function>();
+		guardianExtension({ on: (name: string, handler: Function) => handlers.set(name, handler),
+			appendEntry() {}, registerEntryRenderer() {}, registerCommand() {},
+		} as unknown as ExtensionAPI);
+		const ctx = { hasUI: false, mode: "json", cwd: directory } as FakeContext;
+		handlers.get("session_start")!({}, ctx);
+		const broker = (globalThis as Record<symbol, any>)[Symbol.for("pi-guardian:sandbox-broker")];
+		assert.ok(broker);
+		const request = { id: "disabled-review", origin: "tool", surface: "command", target: "git clone https://example.test/repo", scope: "once", reason: "Clone a repository", cwd: directory };
+		assert.equal((await broker.review(request)).kind, "defer");
+		assert.equal((await broker.review({ ...request, id: "disabled-deny", surface: "write", target: `${directory}/.pi/guardian.json` })).kind, "deny");
+		handlers.get("session_shutdown")!({}, ctx);
+	} finally {
+		if (previousAgentDir === undefined) delete process.env.PI_CODING_AGENT_DIR;
+		else process.env.PI_CODING_AGENT_DIR = previousAgentDir;
+	}
+});

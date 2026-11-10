@@ -233,11 +233,15 @@ and friends are permanently denied, by design.
 credential helper, so they cannot authenticate inside the sandbox. Attach
 `require_escalated` and a justification to the exact bash command — for example
 `git push -u origin main`.
-Guardian reviews it; on approval that exact string runs once on the host with
-your normal git credentials, and the token never enters the sandbox or the
-conversation. Chained commands, redirects, command substitution and interpreter
-wrappers are refused by the sandbox before review and hard-denied by guardian's
-rules.
+The workspace root is writable, but that does not grant remote network access
+or host credentials. A sandboxed clone can also hit the hard deny on
+`.git/config` and `.git/HEAD`, which protects against repository settings that
+can run commands. Guardian reviews the host command; if its reviewer is
+disabled, the sandbox asks you directly after Guardian's hard-deny checks. On
+approval that exact string runs once on the host with your normal git
+credentials, and the token never enters the sandbox or the conversation.
+Chained commands, redirects, command substitution and interpreter wrappers are
+refused by the sandbox before review and hard-denied by guardian's rules.
 
 ## Why JSON, not TOML
 

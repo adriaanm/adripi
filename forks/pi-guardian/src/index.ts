@@ -539,6 +539,11 @@ function rootGuardianExtension(pi: ExtensionAPI) {
 		const ctx = latestCtx;
 		if (!ctx) throw new Error("no active Pi session context for sandbox review");
 		if (!config) throw new Error("guardian is not configured");
+		// pi-sbx still needs a human decision when Guardian's reviewer is disabled.
+		// The broker runs hard-deny and standing-rule checks before reaching here.
+		if (!config.enabled) {
+			return { outcome: "defer" as const, rationale: "Guardian review is disabled; ask the user to approve this sandbox exception." };
+		}
 		if (!policyHash) throw new Error("guardian policy hash is unavailable");
 		const branch = ctx.sessionManager.getBranch();
 		const state = ensureState(branch, ctx.sessionManager.getSessionId(), config, policyHash);
@@ -559,7 +564,7 @@ function rootGuardianExtension(pi: ExtensionAPI) {
 	};
 
 	const publishSandboxBrokerIfReady = (ctx: ExtensionContext) => {
-		if (!config || initializationError || !config.enabled) return;
+		if (!config || initializationError) return;
 		disposeSandboxBroker?.();
 		disposeSandboxBroker = undefined;
 		try {

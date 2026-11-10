@@ -9,7 +9,7 @@
 export function sandboxGuidance(options: { scratchDir?: string; projectPolicyPath?: string; delegated?: boolean } = {}): string {
   const scratch = options.scratchDir ? `\`${options.scratchDir}\` (also \`$PI_SANDBOX_SCRATCH\`)` : "`$PI_SANDBOX_SCRATCH`";
   const lines = [
-    "You run inside an OS sandbox (pi-sbx) whose exceptions are reviewed by pi-guardian.",
+    "You run inside an OS sandbox (pi-sbx). Guardian checks exception policy; when its reviewer is disabled, the sandbox asks the user directly.",
     options.delegated
       ? `- Delegated scope: only the prepared workspace/admitted Git roots and private scratch ${scratch}; reads remain bounded by the prepared parent policy. No parent maintenance authority is inherited.`
       : `- Writes: this workspace and the private scratch dir ${scratch}. Reads: everything except provider credentials.`,
