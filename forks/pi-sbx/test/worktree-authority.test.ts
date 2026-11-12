@@ -37,7 +37,7 @@ it("provisions an external fixture worktree, gates edits and integrates cleanly"
     expect(canWrite(join(repo, "note.txt"), tree, policy)).toBe(false);
     expect(canWrite(join(agentDir, "settings.json"), tree, policy)).toBe(false);
     expect(canWrite(canonicalizeTarget(join(repo, ".git", "objects", "fixture"), tree), tree, policy)).toBe(true);
-    expect(canWrite(canonicalizeTarget(join(repo, ".git", "config"), tree), tree, policy)).toBe(false);
+    expect(canWrite(canonicalizeTarget(join(repo, ".git", "config"), tree), tree, policy)).toBe(true);
     let gate!: (event: unknown, ctx: ExtensionContext) => Promise<{ block: true; reason: string } | undefined>;
     registerFileGate({ on: (_name: string, handler: typeof gate) => { gate = handler; } } as unknown as ExtensionAPI, {
       getPolicy: () => ({ policy, enabled: true }),

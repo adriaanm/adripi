@@ -22,6 +22,7 @@
 // the installed manifest and build artifact) and re-checks them immediately before writing. That is consistency checking
 // against accidental drift, not a transaction and not protection against a hostile same-user
 // writer; a process killed mid-apply can still leave one package partially updated.
+import { planRuntimePatch, readRuntimePatch, resolveRuntimeRoot } from "./runtime-patch.mjs";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -649,6 +650,15 @@ export async function runForkCommand({ command, forksFile, npmRoot, log = consol
 	// during the apply loop can still leave one package partially written.
 	const plans = [];
 	for (const entry of entries) plans.push(await planForkDeploy({ entry, repoRoot, npmRoot, allowMissingTarget }));
+	const runtimePatches = [];
+	for (const entry of entries) {
+		const patchFile = path.join(repoRoot, entry.forkDir, "runtime-patch.json");
+		if (!fs.existsSync(patchFile)) continue;
+		readRuntimePatch(patchFile); // Source readiness precedes package installation.
+		if (!allowMissingTarget) runtimePatches.push(planRuntimePatch({ patchFile,
+			runtimeRoot: resolveRuntimeRoot(path.join(npmRoot, entry.packageName, "package.json")) }));
+	}
+	for (const patch of runtimePatches) patch.assertCurrent();
 	for (const plan of plans) {
 		if (allowMissingTarget) {
 			log(`   preflight ok: ${describePlan(plan)}`);
@@ -659,6 +669,8 @@ export async function runForkCommand({ command, forksFile, npmRoot, log = consol
 		const detail = result.mode === "built" ? `, ${result.filesCopied} files` : "";
 		log(`   deployed ${result.packageName} <- ${plan.entry.forkDir} (${result.mode} ${result.version}${detail})`);
 	}
+	for (const patch of runtimePatches) patch.apply();
+	if (runtimePatches.length) log("   deployed verified workspace Git runtime policy");
 	return entries;
 }
 

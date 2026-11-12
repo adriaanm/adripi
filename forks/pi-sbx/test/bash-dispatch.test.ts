@@ -303,6 +303,17 @@ afterEach(async () => {
 describe("registered native output capture with the actual SDK backend (mocked OS sandbox)", () => {
   beforeEach(() => { state.realSdkTools = true; });
 
+  it("runs local git setup and multiline commits through the sandbox without a broker", async () => {
+    const { tool, ctx } = await start();
+    writeFileSync(join(projectRoot, "fixture.txt"), "fixture\n");
+    const command = 'git init -q -b main && git add fixture.txt && git -c user.name=Fixture -c user.email=fixture@example.invalid -c commit.gpgsign=false commit -q -m "subject\n\nDetailed body." && git status --porcelain';
+    const result = await invoke(tool, ctx, "git-local", { command });
+    expect(contentText(result)).not.toContain("Command exited with code");
+    expect(readFileSync(join(projectRoot, ".git/HEAD"), "utf8")).toContain("refs/heads/main");
+    expect(state.sandboxCalls.map(call => call.command)).toEqual([command]);
+    expect(state.localCalls).toHaveLength(0);
+  });
+
   it("marks refusals and deferrals as SDK errors without erasing native result details", async () => {
     const { tool, ctx, handlers } = await start();
     const refused = await invoke(tool, ctx, "invalid", { command: "printf forbidden", dangerouslyDisableSandbox: false });

@@ -71,7 +71,7 @@ All compatible sandbox-runtime fields are accepted and validated, including `cre
 
 ### Secret files
 
-The defaults do not classify project files as secrets by extension. Mandatory concrete paths protect Pi resources, sandbox policy, and Git config/hooks. Project-specific secret rules are opt-in because generating or editing `.env`, PEM, and key files is a legitimate development workflow.
+The defaults do not classify project files as secrets by extension. Mandatory concrete paths protect Pi resources, sandbox policy. Repository Git metadata is writable inside the workspace by default; set `filesystem.allowGitConfig: false` to protect config/hooks. Project-specific secret rules are opt-in because generating or editing `.env`, PEM, and key files is a legitimate development workflow.
 
 To prevent commands and built-in file tools from reading existing secret files, add project-appropriate `denyRead` patterns:
 
@@ -92,7 +92,7 @@ Setting it false permits only the same eligible, reviewed host path as explicit
 inline escalation, not automatic unsandboxed execution. `/sandbox off` and
 `--no-sandbox` are explicit unsafe human controls.
 
-Mandatory protection for Pi's agent directory, sandbox policy files, project Pi resources, and Git config/hooks remains active for built-in `write`/`edit` even when the session sandbox is off.
+Mandatory protection for Pi's agent directory, sandbox policy files, and project Pi resources remains active for built-in `write`/`edit` even when the session sandbox is off.
 
 ### Environment credentials
 
@@ -131,6 +131,20 @@ literal newlines (for example a multiline `git commit -m` message); unquoted
 newlines, line continuations and substitutions still refuse. The sandbox and
 Guardian parse the same shell-word grammar and execute the reviewed string
 without rewriting it. Local commits should normally run without escalation.
+
+Local `git init`, `add`, `commit`, `status`, branch/worktree operations and config
+updates run in the workspace without host approval. `filesystem.allowGitConfig`
+defaults to true; an explicit false or deny-write rule still restricts it.
+The verified SRT 0.0.74 dependency patch makes this flag cover hooks and
+`.gitmodules` too, so normal init/clone can copy templates and create `.git`.
+Workspace write roots still bound those writes; credentials and credential
+environment variables remain protected. Explicit false keeps upstream Git
+protection, and delegated children retain their prepared config/hooks ceiling.
+`install.sh` validates and deploys the patch; root startup refuses a missing or
+modified runtime policy. After provisioning frozen local fork dependencies, run
+`just prepare-runtime` before the fork suite. No global runtime binary changes.
+A failed init does not imply add/commit/status need host access. Only Git that
+actually needs host credentials should request that host capability.
 
 For denied TCP listeners, `network.local_binding: true` requests the runtime's
 `allowLocalBinding` capability through Guardian's distinct `local-binding`

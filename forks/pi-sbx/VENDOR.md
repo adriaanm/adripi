@@ -399,3 +399,23 @@ For an upstream update:
 3. Run `npx vitest run`, `npx tsc --noEmit`, and repository `just check`.
 4. Update pins/provenance deliberately, deploy separately, and exercise loaded
    schema, sandbox/host/scoped behavior and negative cases in a fresh Pi process.
+
+## Local Git setup
+
+Repository metadata writes default to allowed via `filesystem.allowGitConfig`;
+root hardening respects an explicit false. `runtime-patch.json` pins two SRT
+0.0.74 modules by upstream and patched SHA256. It makes the existing flag cover
+hooks and `.gitmodules` as well as config, avoiding the macOS ancestor-create
+deny that prevented even creating `.git`. The deployment planner admits every
+runtime file before any fork writes, rechecks inputs and atomically replaces
+files without changing shared pnpm hardlink inodes. Unknown/tampered/version-skewed
+packages refuse; already patched files are idempotent. Root startup verifies the
+patched hashes. Global `srt` is not changed. `just prepare-runtime` applies the
+same patch to provisioned local fork dependencies.
+
+No Git verb automatically runs on the host. Credential files/environment remain
+protected; existing directory scopes and explicit deny rules still apply. Tests
+exercise real Git init, config, add, multiline commit, status and local clone,
+the registered SDK dispatch without a broker, and the actual macOS mandatory-path
+helper. OS acceptance remains a separate deployment check. Delegated config/hooks
+ceilings remain narrower and pass false to the patched runtime.

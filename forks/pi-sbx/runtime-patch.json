@@ -1,0 +1,48 @@
+{
+  "package": "@anthropic-ai/sandbox-runtime",
+  "version": "0.0.74",
+  "files": [
+    {
+      "path": "dist/sandbox/macos-sandbox-utils.js",
+      "originalSha256": "040bd404987514a32027e68e12a40d4d0abe4fa48987e0c0ffb98f775e14f008",
+      "patchedSha256": "92c7771ae99350bdc021a881143cbb0060aa320ce6cf189890795bdd0e5f4aaf",
+      "replacements": [
+        {
+          "before": "    for (const fileName of DANGEROUS_FILES) {",
+          "after": "    for (const fileName of DANGEROUS_FILES.filter(file => !allowGitConfig || file !== '.gitmodules')) {"
+        },
+        {
+          "before": "    // Git hooks are always blocked for security\n    denyPaths.push(path.resolve(cwd, '.git/hooks'));\n    denyPaths.push('**/.git/hooks/**');\n    // Git config - conditionally blocked based on allowGitConfig setting\n    if (!allowGitConfig) {",
+          "after": "    // adripi: workspace Git metadata is writable unless explicitly restricted.\n    if (!allowGitConfig) {\n        denyPaths.push(path.resolve(cwd, '.git/hooks'));\n        denyPaths.push('**/.git/hooks/**');"
+        }
+      ]
+    },
+    {
+      "path": "dist/sandbox/linux-sandbox-utils.js",
+      "originalSha256": "0ad385c497ab3f0e8b2ad903f90e826e27dd2bdb38cb9714f6a53036ae62c1e8",
+      "patchedSha256": "212dafe7f684e42fdb9521b41ea56903bd71e022257c9ad39f473fb6fbe246cd",
+      "replacements": [
+        {
+          "before": "    const dangerousDirectories = getDangerousDirectories();",
+          "after": "    const dangerousDirectories = getDangerousDirectories();\n    const dangerousFiles = DANGEROUS_FILES.filter(file => !allowGitConfig || file !== '.gitmodules');"
+        },
+        {
+          "before": "        ...DANGEROUS_FILES.map(f => path.resolve(cwd, f)),",
+          "after": "        ...dangerousFiles.map(f => path.resolve(cwd, f)),"
+        },
+        {
+          "before": "        // Git hooks always blocked for security\n        denyPaths.push(path.resolve(cwd, '.git/hooks'));\n        // Git config conditionally blocked based on allowGitConfig setting\n        if (!allowGitConfig) {",
+          "after": "        // adripi: keep repository metadata writable unless explicitly restricted.\n        if (!allowGitConfig) {\n            denyPaths.push(path.resolve(cwd, '.git/hooks'));"
+        },
+        {
+          "before": "    for (const fileName of DANGEROUS_FILES) {",
+          "after": "    for (const fileName of dangerousFiles) {"
+        },
+        {
+          "before": "    // Git hooks always blocked in nested repos\n    iglobArgs.push('--iglob', '**/.git/hooks/**');\n    // Git config conditionally blocked in nested repos\n    if (!allowGitConfig) {",
+          "after": "    // adripi: apply the same repository policy to nested repositories.\n    if (!allowGitConfig) {\n        iglobArgs.push('--iglob', '**/.git/hooks/**');"
+        }
+      ]
+    }
+  ]
+}

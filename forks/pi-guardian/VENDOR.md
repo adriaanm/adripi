@@ -40,7 +40,7 @@ deltas are listed below; nothing else is modified.
    required because 1 makes the field non-optional under strict `tsc`.
 8. `src/sandbox/{types,rules,broker,review}.ts` — the sandbox exception broker:
    `Symbol.for` slot published at `session_start`, request validation, always-deny
-   classes (credentials, audit writes, secret writes, repo config and HEAD;
+   classes (credentials, audit writes, secret writes;
    agent-directory writes have the bounded maintenance carve-out in item 15), `sandboxExceptions.{allow,defer,deny}` `surface:pattern` rules,
    reviewer prompt with scope narrowing, durable audit entries, and a denial
    breaker. Built-in command restrictions are a reviewer-side backstop; pi-sbx
@@ -346,3 +346,11 @@ and decoded wrapper names. Syntax admission replaces built-in raw command globs
 that falsely rejected literal punctuation in commit messages. Explicit user
 command denies still match the original text. Command glob matching spans quoted
 newlines, and prefix rules keep their space-boundary semantics.
+
+## Local repository config
+
+Repository config/hooks/HEAD are no longer built-in never-grantable write targets.
+pi-sbx admits Git metadata inside writable workspace scope by default; explicit
+path denies and prepared child ceilings still apply. Guardian retains credential,
+policy and audit protections. Local Git verbs do not imply a
+host exception or permission to access credentials.

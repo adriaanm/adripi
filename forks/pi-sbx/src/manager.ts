@@ -3,6 +3,7 @@ import {
   type SandboxAskCallback,
   type SandboxDependencyCheck,
 } from "@anthropic-ai/sandbox-runtime";
+import { verifyRuntimeGitPolicy } from "./runtime-policy.ts";
 import type { EffectiveSandboxConfig } from "./config.ts";
 
 export type SandboxState = "disabled" | "initializing" | "active" | "unavailable";
@@ -37,6 +38,7 @@ export class SandboxController {
     this.state = "initializing";
     const generation = this.generation;
     this.initialization = (async () => {
+      if (config.runtime.filesystem?.allowGitConfig === true) verifyRuntimeGitPolicy();
       if (!this.isSupported()) throw new Error(`Unsupported platform: ${process.platform}`);
       const dependencies = this.checkDependencies();
       if (dependencies.errors.length) throw new Error(`Missing sandbox dependencies: ${dependencies.errors.join(", ")}`);
@@ -54,6 +56,7 @@ export class SandboxController {
   }
 
   refresh(config: EffectiveSandboxConfig): void {
+    if (config.runtime.filesystem?.allowGitConfig === true) verifyRuntimeGitPolicy();
     this.config = config;
     if (this.state === "active") RuntimeSandboxManager.updateConfig(config.runtime);
   }

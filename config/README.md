@@ -241,14 +241,21 @@ credential helper, so they cannot authenticate inside the sandbox. Attach
 `require_escalated` and a justification to the exact bash command — for example
 `git push -u origin main`.
 The workspace root is writable, but that does not grant remote network access
-or host credentials. A sandboxed clone can also hit the hard deny on
-`.git/config` and `.git/HEAD`, which protects against repository settings that
-can run commands. Guardian reviews the host command; if its reviewer is
+or host credentials. Local init/add/commit/status/config operations do not need
+host approval. Repository config writes default to allowed
+(`filesystem.allowGitConfig: true`); an explicit false or deny rule still wins.
+The version-checked SRT 0.0.74 patch makes this flag cover hooks and `.gitmodules`
+as well, so repository initialization and template copying work inside writable
+workspace scope. Explicit false keeps those Git protections; credential stores
+and environment variables remain protected in either mode. Anonymous public clones can stay
+sandboxed subject to per-connection network approval. Guardian reviews an actual
+host-credential command; if its reviewer is
 disabled, the sandbox asks you directly after Guardian's hard-deny checks. On
 approval that exact string runs once on the host with your normal git
 credentials, and the token never enters the sandbox or the conversation.
 Chained commands, redirects, command substitution and interpreter wrappers are
-refused by the sandbox before review and hard-denied by guardian's rules.
+refused by both shape gates before review. Quoted literal argument newlines are
+allowed and do not create another command.
 
 ## Why JSON, not TOML
 

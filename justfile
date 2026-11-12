@@ -4,7 +4,11 @@
 check:
     bash -n install.sh
     node scripts/check-configs.mjs
-    node --test scripts/deploy-fork.test.mjs scripts/set-npm-command.test.mjs
+    node --test scripts/deploy-fork.test.mjs scripts/set-npm-command.test.mjs scripts/runtime-patch.test.mjs
+
+# apply the verified pinned runtime policy to local fork dependencies after provisioning
+prepare-runtime:
+    node scripts/runtime-patch.mjs forks/pi-sbx/runtime-patch.json forks/pi-sbx/node_modules/@anthropic-ai/sandbox-runtime
 
 # build the compiled third fork; required before a built-mode deploy
 build-subagents:

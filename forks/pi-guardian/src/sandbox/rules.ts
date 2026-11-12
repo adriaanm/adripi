@@ -145,11 +145,6 @@ export function builtinSandboxDenyRules(
 		...(includeAgentDirLock ? liftableSandboxDenyRules(agentDir) : []),
 		"write:**/.env",
 		"write:**/.env.*",
-		"write:**/.git/hooks/**",
-		// A repo config can point core.fsmonitor/core.editor at an arbitrary
-		// command, which is RCE-equivalent to a hook.
-		"write:**/.git/config",
-		"write:**/.git/HEAD",
 		// Command syntax and decoded interpreter names are checked by
 		// sandboxTargetProblem before rules/review. Raw string globs here would
 		// also reject literal punctuation inside quoted commit messages.

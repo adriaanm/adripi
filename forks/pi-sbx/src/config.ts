@@ -82,6 +82,7 @@ const DEFAULT_CONFIG: JsonObject = {
   filesystem: {
     denyRead: ["~/.ssh", "~/.aws", "~/.gnupg"],
     allowRead: [],
+    allowGitConfig: true,
     allowWrite: [".", tmpdir()],
     denyWrite: [],
   },
@@ -296,7 +297,8 @@ export function loadConfig(options: LoadConfigOptions): EffectiveSandboxConfig {
   if (projectRaw.agentDirWriteProjects !== undefined || sessionRaw.agentDirWriteProjects !== undefined) {
     warnings.push("Ignored agentDirWriteProjects outside the global profile");
   }
-  let hardening = buildHardeningPaths(options.cwd, options.agentDir, paths.global, paths.project);
+  const allowGitConfig = bool((isObject(raw.filesystem) ? raw.filesystem.allowGitConfig : undefined) ?? true, "filesystem.allowGitConfig");
+  let hardening = buildHardeningPaths(options.cwd, options.agentDir, paths.global, paths.project, allowGitConfig);
   const agentDirWrite = agentDirWriteAllowed(options.cwd, globalRaw.agentDirWriteProjects, warnings)
     ? options.agentDir
     : undefined;

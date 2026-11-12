@@ -64,7 +64,8 @@ done < packages.txt
 echo "== forks"
 # Deployment modes live in forks.txt and are enforced by scripts/deploy-fork.mjs: source forks
 # mirror <fork>/src, the built fork deploys one verified artifact graph and merges only new
-# public exports into the installed manifest. Nothing here builds or installs dependencies.
+# public exports into the installed manifest. The same plan validates and applies the pinned
+# SRT workspace-Git patch before reporting success. Nothing here builds or installs dependencies.
 node scripts/deploy-fork.mjs deploy --forks forks.txt --npm-root "$NPM_ROOT"
 
 echo "== config"

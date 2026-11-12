@@ -18,7 +18,7 @@ source-only overlay is invalid. All installed copies live under
    checks the actual bundle/compiled authority registry without deploying;
 3. `./install.sh` (or `just install`) — preflights build readiness, sets pnpm's
    hoisted layout (migrating an isolated install from its frozen lock without
-   lifecycle scripts), installs pinned packages, validates **all** deploy plans,
+   lifecycle scripts), installs pinned packages, validates **all** deploy and pinned runtime-patch plans,
    mirrors source forks and deploys the complete verified third-fork graph,
    seeds configs and applies the agent-dir grant. Stale/tampered artifacts refuse; existing policy is not generally merged;
 4. **fully quit and restart Pi**. An in-place extension reload can leave the old
@@ -57,6 +57,27 @@ merge it (see the agent-dir grant step) or the human edits the live file.
   bare hosts and `host:*` mean all ports.
 - Writes are allowlist-based: lifting a deny is not enough, an `allowWrite` root
   must exist too. Reads are deny-based with `allowRead` carve-outs.
+
+## Local Git
+
+Local Git runs inside the workspace without escalation, including init, add,
+commit (quoted multiline messages included), status, branch/worktree operations,
+and repository config updates. `filesystem.allowGitConfig` defaults to true;
+the verified SRT 0.0.74 patch extends that flag to hooks and `.gitmodules`, so
+ordinary metadata/template writes do not prevent init/clone. Explicit false or
+deny-write restrictions still win. Do not turn an init failure into a standing
+assumption that `.git`, add, commit or status require host execution.
+Credential stores and credential environment variables stay protected; Git that
+needs host credentials uses the reviewed host tier. Delegated children retain
+their prepared config/hooks ceiling.
+
+`install.sh` deploys the runtime patch alongside the source forks. Its planner
+checks package version and original/patched file hashes before any fork writes;
+unknown bytes, symlinks and stale inputs refuse. Atomic replacement preserves
+pnpm's shared hardlink inodes. Root startup checks the patched hashes before
+claiming workspace Git is available. For local tests after provisioning frozen
+pi-sbx dependencies, run `just prepare-runtime`; the global `srt` binary is not
+the imported runtime and is not patched.
 
 ## Permanent per-project capabilities
 

@@ -248,10 +248,11 @@ test("a portless network rule matches host:port and the reverse", () => {
 	assert.equal(evaluateSandboxRules(ported, codeless, agentDir).outcome, "deny");
 });
 
-test("repository config and HEAD are never grantable", () => {
+test("repository metadata uses ordinary path review", () => {
+	assert.equal(evaluateSandboxRules(emptyRules, request({ target: "/repo/.git/config" }), agentDir).outcome, "review");
 	const rules = { allow: [] as string[], defer: [] as string[], deny: builtinSandboxDenyRules(agentDir) };
-	for (const target of ["/repo/.git/config", "/repo/.git/HEAD"]) {
-		assert.equal(evaluateSandboxRules(rules, request({ target }), agentDir).outcome, "deny");
+	for (const target of ["/repo/.git/hooks/pre-commit", "/repo/.git/HEAD"]) {
+		assert.equal(evaluateSandboxRules(rules, request({ target }), agentDir).outcome, "review");
 	}
 });
 

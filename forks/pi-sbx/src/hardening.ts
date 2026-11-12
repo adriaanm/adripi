@@ -44,13 +44,13 @@ export function protectedAgentDirWrites(agentDir: string): string[] {
   return [join(agentDir, "auth.json"), join(agentDir, "guardian-sessions")];
 }
 
-export function buildHardeningPaths(cwd: string, agentDir: string, globalConfigPath: string, projectConfigPath: string): HardeningPaths {
+export function buildHardeningPaths(cwd: string, agentDir: string, globalConfigPath: string, projectConfigPath: string, allowGitConfig = true): HardeningPaths {
   const denyWrite = [agentDir, globalConfigPath, projectConfigPath, dirname(projectConfigPath)];
   const gitDir = join(cwd, ".git");
-  denyWrite.push(join(gitDir, "config"), join(gitDir, "hooks"));
+  if (!allowGitConfig) denyWrite.push(join(gitDir, "config"), join(gitDir, "hooks"));
 
   const worktreeGitDir = detectWorktreeCommonGitDir(cwd);
-  if (worktreeGitDir) denyWrite.push(join(worktreeGitDir, "config"), join(worktreeGitDir, "hooks"));
+  if (worktreeGitDir && !allowGitConfig) denyWrite.push(join(worktreeGitDir, "config"), join(worktreeGitDir, "hooks"));
 
   return {
     denyRead: protectedAgentDirReads(agentDir),
