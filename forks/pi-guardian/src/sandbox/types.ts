@@ -8,7 +8,7 @@
 
 import type { DelegatedToolDecision, DelegatedToolRequest } from "../delegated-tool.ts";
 
-export type SandboxSurface = "command" | "network" | "read" | "write";
+export type SandboxSurface = "command" | "network" | "local-binding" | "read" | "write";
 
 export type SandboxScope = "once" | "session";
 
@@ -18,7 +18,7 @@ export interface SandboxExceptionRequest {
 	/** `tool`: the model asked. `trap`: the sandbox blocked an attempt. */
 	origin: "tool" | "trap";
 	surface: SandboxSurface;
-	/** Exact command, `host:port`, or absolute path. No wildcards. */
+	/** Exact command, `host:port`, absolute path, or named local-binding capability. No wildcards. */
 	target: string;
 	/** The model may ask for `session`; policy or reviewer may narrow it. */
 	scope: SandboxScope;

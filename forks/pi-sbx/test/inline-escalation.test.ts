@@ -58,6 +58,16 @@ describe("inline escalation", () => {
     }
   });
 
+  it("accepts only the explicit broad local-binding capability", () => {
+    const scoped = { command: "adb start-server", sandbox_permissions: "with_additional_permissions" as const, justification: "start adb" };
+    expect(planInlineEscalation({ ...scoped, additional_permissions: { network: { local_binding: true } } })).toEqual({
+      kind: "scoped", justification: "start adb", targets: [], localBinding: true,
+    });
+    for (const network of [{}, { local_binding: false }, { local_binding: 5037 }, { local_binding: true, ports: [5037] }, { enabled: true }, []]) {
+      expect(planInlineEscalation({ ...scoped, additional_permissions: { network: network as never } }).kind).toBe("invalid");
+    }
+  });
+
   it("prefers widening the sandbox for specific paths", () => {
     expect(
       planInlineEscalation({
@@ -78,7 +88,7 @@ describe("inline escalation", () => {
     expect(planInlineEscalation({ ...base, sandbox_permissions: "with_additional_permissions", justification: "x", additional_permissions: { file_system: { read: ["relative/path"] } } }).kind).toBe("invalid");
     expect(planInlineEscalation({ ...base, sandbox_permissions: "with_additional_permissions", justification: "x", additional_permissions: {} }).kind).toBe("invalid");
     // Network is per destination, not a boolean.
-    expect(planInlineEscalation({ ...base, sandbox_permissions: "with_additional_permissions", justification: "x", additional_permissions: { file_system: {}, ...{ network: { enabled: true } } } }).kind).toBe("invalid");
+    expect(planInlineEscalation({ ...base, sandbox_permissions: "with_additional_permissions", justification: "x", additional_permissions: { file_system: {}, ...{ network: { enabled: true } as never } } }).kind).toBe("invalid");
     // A prefix rule belongs to the host tier.
     expect(planInlineEscalation({ ...base, sandbox_permissions: "with_additional_permissions", justification: "x", prefix_rule: ["git", "push"], additional_permissions: { file_system: { read: ["/data"] } } }).kind).toBe("invalid");
   });

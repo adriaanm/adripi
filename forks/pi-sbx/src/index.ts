@@ -35,6 +35,8 @@ import {
   type JsonObject,
 } from "./config.ts";
 import {
+  LOCAL_BINDING_TARGET,
+  LOCAL_BINDING_DESCRIPTION,
   getProjectPolicyService,
   projectPolicyRule,
   withScopedPaths,
@@ -73,7 +75,10 @@ const bashSchema = Type.Object({
       read: Type.Optional(Type.Array(Type.String())),
       write: Type.Optional(Type.Array(Type.String())),
     }, { additionalProperties: false })),
-  }, { additionalProperties: false, description: "Paths to widen for this command only; only with with_additional_permissions." })),
+    network: Type.Optional(Type.Object({
+      local_binding: Type.Literal(true, { description: LOCAL_BINDING_DESCRIPTION }),
+    }, { additionalProperties: false })),
+  }, { additionalProperties: false, description: "Paths or TCP local binding to widen for this command only; only with with_additional_permissions." })),
 }, { additionalProperties: false });
 
 type BashParams = {
@@ -85,6 +90,7 @@ type BashParams = {
   prefix_rule?: string[];
   additional_permissions?: {
     file_system?: { read?: string[]; write?: string[] };
+    network?: { local_binding?: true };
   };
 };
 
@@ -564,8 +570,10 @@ function installSandbox(pi: ExtensionAPI, child?: ChildSandbox) {
     capture?: OutputCapture,
   ): Promise<ToolResult> => {
     if (!controller.canRunSandboxed()) {
-      return refusal("the sandbox is unavailable, so a command-scoped path permission cannot be applied");
+      return refusal("the sandbox is unavailable, so a command-scoped permission cannot be applied");
     }
+    // Delegation has no transport for admitting a wider socket ceiling.
+    if (plan.localBinding && child) return refusal("delegated commands cannot widen their local-binding ceiling");
     const policy = filePolicyFor(activeConfig);
     // Freeze every operation target before any asynchronous decision. A later
     // target's approval must not silently retarget an earlier admitted alias.
@@ -574,6 +582,18 @@ function installSandbox(pi: ExtensionAPI, child?: ChildSandbox) {
       resolved: resolveTarget(requested.target, ctx.cwd),
       canonical: canonicalizeTarget(requested.target, ctx.cwd),
     }));
+    if (plan.localBinding && !activeConfig.runtime.network.allowLocalBinding) {
+      const route = await decideWithParentRoute({
+        surface: "local-binding",
+        target: LOCAL_BINDING_TARGET,
+        reason: `${plan.justification}\n${LOCAL_BINDING_DESCRIPTION}`,
+        command: params.command,
+        onceLabel: "Allow IP socket listeners and loopback for this command",
+      }, { cwd: ctx.cwd, human: rootHuman(), signal });
+      if (route.kind === "deny") return refusal(`local binding was denied: ${route.reason}`);
+      if (route.kind === "unavailable") return deferred(route.reason);
+      if (route.kind === "cancelled") return refusal(route.reason);
+    }
     for (const requested of preparedTargets) {
       // Decide the path the operation will actually address; the lexical spelling
       // is still checked for mandatory locks.
@@ -607,16 +627,18 @@ function installSandbox(pi: ExtensionAPI, child?: ChildSandbox) {
       // Use the already-authoritative baseline, not fresh ambient profile/Git
       // discovery while an action is pending. This same data-only installation
       // works for delegated configs without reintroducing a root loader.
-      const runtime = SandboxRuntimeConfigSchema.parse(withScopedPaths(activeConfig.runtime as unknown as JsonObject, admitted));
+      const widened = withScopedPaths(activeConfig.runtime as unknown as JsonObject, admitted);
+      if (plan.localBinding) widened.network = { ...activeConfig.runtime.network, allowLocalBinding: true };
+      const runtime = SandboxRuntimeConfigSchema.parse(widened);
       scopedConfig = { ...activeConfig, runtime };
     } catch (error) {
-      return refusal(`the sandbox runtime rejected the scoped path: ${error instanceof Error ? error.message : String(error)}`);
+      return refusal(`the sandbox runtime rejected the scoped permissions: ${error instanceof Error ? error.message : String(error)}`);
     }
     try {
       controller.refresh(scopedConfig);
     } catch (error) {
       await restoreBaseline(activeConfig);
-      return refusal(`the sandbox runtime rejected the scoped path: ${error instanceof Error ? error.message : String(error)}`);
+      return refusal(`the sandbox runtime rejected the scoped permissions: ${error instanceof Error ? error.message : String(error)}`);
     }
     try {
       return await runSandboxed(id, params, signal, onUpdate, ctx, capture);
@@ -716,7 +738,7 @@ function installSandbox(pi: ExtensionAPI, child?: ChildSandbox) {
         ? `Write temporary files under ${scratchpad.dir} (also ${SCRATCH_ENV}); it is writable inside the sandbox and removed when the session ends.`
         : "Write temporary files inside the project; paths outside it may need an exception.",
       ...(child ? ["Delegated exceptions use the actual parent authority. Do not supply prefix_rule or change local sandbox settings; a semantic allow never grants file, output-log or full-host scope."] : []),
-      "When a command fails because of the sandbox, re-run the same bash call with the request attached: `sandbox_permissions: \"with_additional_permissions\"`, `additional_permissions.file_system.{read,write}`, and a `justification` (widened for that command only), or `sandbox_permissions: \"require_escalated\"` when it must run on the host (host credentials, host services). `prefix_rule` may propose a narrow standing rule such as [\"git\", \"push\"], but only the user can save it.",
+      "When a command fails because of the sandbox, re-run the same bash call with the request attached: `sandbox_permissions: \"with_additional_permissions\"`, `additional_permissions.file_system.{read,write}` or `additional_permissions.network.local_binding: true` (all-interface/all-port IP socket listeners and direct loopback), and a `justification` (widened for that command only), or `sandbox_permissions: \"require_escalated\"` when it must run on the host (host credentials, host services). `prefix_rule` may propose a narrow standing rule such as [\"git\", \"push\"], but only the user can save it.",
       "There is no separate exception tool: network destinations are asked per connection by the proxy. Bash path/host exceptions belong to this bash call; native Read/Write/Edit keep their own tool and request exact-target authority through the same decision service. Never rewrite a denied native operation as Bash.",
       "Local git work (status, diff, log, commit, branch, merge, rebase, stash) runs sandboxed; only network git that authenticates with a remote (clone, fetch, pull, push, ls-remote, submodule --remote) and gh/ssh cannot. For those, re-run with `sandbox_permissions: \"require_escalated\"` and a `justification`, and never ask for read access to gh's config or ~/.ssh — permanently denied.",
     ],

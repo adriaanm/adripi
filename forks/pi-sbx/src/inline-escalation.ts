@@ -10,7 +10,7 @@ import { checkPrefixRule, parseHostCommand, type HostCommand } from "./host-comm
  * having to be taught our tool.
  *
  * Two tiers, as in Codex: widen the sandbox for this one command
- * (`with_additional_permissions`, path-scoped) and only fall back to running
+ * (`with_additional_permissions`, exact paths or explicit TCP listener capability) and only fall back to running
  * outside it (`require_escalated`) when that cannot work. This planner is pure:
  * it binds a proposal to the command in the same call and refuses shapes before
  * any reviewer or human is asked.
@@ -22,7 +22,7 @@ export type InlineEscalationPlan =
   | { kind: "none" }
   | { kind: "invalid"; reason: string }
   | { kind: "host"; justification: string; command: HostCommand; prefixRule?: string }
-  | { kind: "scoped"; justification: string; targets: ScopedTarget[] };
+  | { kind: "scoped"; justification: string; targets: ScopedTarget[]; localBinding?: true };
 
 export interface InlineEscalationParams {
   command: string;
@@ -31,6 +31,7 @@ export interface InlineEscalationParams {
   prefix_rule?: string[];
   additional_permissions?: {
     file_system?: { read?: string[]; write?: string[] };
+    network?: { local_binding?: true };
   };
 }
 
@@ -81,15 +82,13 @@ export function planInlineEscalation(params: InlineEscalationParams): InlineEsca
     if (!requested || typeof requested !== "object" || Array.isArray(requested)) {
       return { kind: "invalid", reason: "additional_permissions must be an object" };
     }
-    if ("network" in requested) {
-      return {
-        kind: "invalid",
-        reason:
-          'network access is granted per destination, not as "enabled": run the command and approve the destination the sandbox reports for that connection',
-      };
+    if (Object.keys(requested).some((key) => key !== "file_system" && key !== "network")) {
+      return { kind: "invalid", reason: "additional_permissions only supports file_system and network.local_binding" };
     }
-    if (Object.keys(requested).some((key) => key !== "file_system")) {
-      return { kind: "invalid", reason: "additional_permissions only supports file_system" };
+    const network = requested.network;
+    if (network !== undefined && (!network || typeof network !== "object" || Array.isArray(network) ||
+      Object.keys(network).some(key => key !== "local_binding") || network.local_binding !== true)) {
+      return { kind: "invalid", reason: "additional_permissions.network only supports local_binding: true; outbound destinations are reviewed per connection" };
     }
     const filesystem = requested.file_system;
     if (filesystem !== undefined && (!filesystem || typeof filesystem !== "object" || Array.isArray(filesystem) ||
@@ -113,10 +112,10 @@ export function planInlineEscalation(params: InlineEscalationParams): InlineEsca
         targets.push({ surface, target: value });
       }
     }
-    if (targets.length === 0) {
-      return { kind: "invalid", reason: "additional_permissions names no file_system path to widen" };
+    if (targets.length === 0 && !network) {
+      return { kind: "invalid", reason: "additional_permissions names no file_system path or local_binding permission" };
     }
-    return { kind: "scoped", justification, targets };
+    return { kind: "scoped", justification, targets, ...(network ? { localBinding: true as const } : {}) };
   }
 
   return { kind: "invalid", reason: `unknown sandbox_permissions value "${String(mode)}"` };

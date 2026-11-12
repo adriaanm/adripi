@@ -512,3 +512,25 @@ test("a protected directory root, descendants and aliases are denied before revi
 		rmSync(root, { recursive: true, force: true });
 	}
 });
+
+
+test("local binding is a distinct broad capability with deny/defer precedence", async () => {
+  const target = "ip-all-interfaces-all-ports-and-loopback";
+  const binding = request({ surface: "local-binding", target, scope: "once" });
+  const rule = `local-binding:${target}`;
+  assert.equal(evaluateSandboxRules({ ...emptyRules, allow: [rule] }, binding, agentDir).outcome, "allow");
+  assert.equal(evaluateSandboxRules({ ...emptyRules, allow: ["network:localhost:5037"] }, binding, agentDir).outcome, "review");
+  for (const restriction of ["deny", "defer"] as const) {
+    assert.equal(evaluateLayeredSandboxRules({ ...emptyRules, allow: [rule] },
+      { ...emptyRules, [restriction]: ["local-binding:*"] }, binding, agentDir).outcome, restriction);
+  }
+  assert.throws(() => parseSandboxRule("local-binding:localhost:5037"), /port-scoped/);
+  let reviews = 0;
+  const broker = createSandboxBroker({ rules: emptyRules, agentDir,
+    review: async () => { reviews++; return { outcome: "allow", rationale: "listener approved" }; } });
+  assert.equal((await broker.review(binding)).kind, "allow");
+  for (const invalid of ["localhost:5037", "*", "/tmp/socket"]) {
+    assert.equal((await broker.review({ ...binding, id: invalid, target: invalid })).kind, "deny");
+  }
+  assert.equal(reviews, 1);
+});

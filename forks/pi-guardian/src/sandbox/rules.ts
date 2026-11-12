@@ -15,9 +15,11 @@ import type {
 
 /** `surface:pattern` — the surface is explicit so a typo cannot widen a rule to
  * every surface. Patterns are matched against the request target only. */
-const RULE_PATTERN = /^(command|network|read|write):(.+)$/;
+const RULE_PATTERN = /^(command|network|local-binding|read|write):(.+)$/;
 
-const SURFACES: ReadonlySet<string> = new Set(["command", "network", "read", "write"]);
+const LOCAL_BINDING_TARGET = "ip-all-interfaces-all-ports-and-loopback";
+
+const SURFACES: ReadonlySet<string> = new Set(["command", "network", "local-binding", "read", "write"]);
 
 export interface ParsedSandboxRule {
 	surface: SandboxSurface;
@@ -78,7 +80,7 @@ export function parseSandboxRule(text: string): ParsedSandboxRule {
 	const match = RULE_PATTERN.exec(text.trim());
 	if (!match) {
 		throw new Error(
-			`Malformed sandbox exception rule: ${text} (expected "<command|network|read|write>:<pattern>")`,
+			`Malformed sandbox exception rule: ${text} (expected "<command|network|local-binding|read|write>:<pattern>")`,
 		);
 	}
 	const surface = match[1] as SandboxSurface;
@@ -100,6 +102,9 @@ export function parseSandboxRule(text: string): ParsedSandboxRule {
 		throw new Error(
 			`Malformed sandbox exception rule: ${text} (a network rule is "<host>", "<host>:*" or "<host>:<1-65535>"; bracket IPv6 and globs are allowed in the host)`,
 		);
+	}
+	if (surface === "local-binding" && pattern !== LOCAL_BINDING_TARGET && pattern !== "*") {
+		throw new Error(`A local-binding rule must name ${LOCAL_BINDING_TARGET} or *; port-scoped binding is unsupported`);
 	}
 	return { surface, pattern, text: `${surface}:${pattern}` };
 }
@@ -313,6 +318,9 @@ export function sandboxTargetProblem(request: SandboxExceptionRequest): string |
 		if (parseNetworkTarget(target)) return undefined;
 		return 'a network target is one exact host with an optional port ("host", "host:*" or "host:443", bracketed for IPv6); wildcards, URLs and paths are not grantable per destination';
 	}
+	if (request.surface === "local-binding") {
+		return target === LOCAL_BINDING_TARGET ? undefined : `local-binding requires ${LOCAL_BINDING_TARGET}; port-scoped binding is unsupported`;
+	}
 	if (request.surface === "command") return commandTargetProblem(target);
 	return pathTargetProblem(target);
 }
@@ -418,6 +426,7 @@ function commandTargetProblem(command: string): string | undefined {
 type NormalizedTarget =
 	| { surface: "network"; endpoint: NetworkEndpoint }
 	| { surface: "command"; command: string }
+	| { surface: "local-binding"; capability: string }
 	| { surface: "read" | "write"; paths: string[] };
 
 function normalizeRequestTarget(request: SandboxExceptionRequest): NormalizedTarget | undefined {
@@ -427,6 +436,7 @@ function normalizeRequestTarget(request: SandboxExceptionRequest): NormalizedTar
 		const endpoint = parseNetworkTarget(target);
 		return endpoint ? { surface: "network", endpoint } : undefined;
 	}
+	if (request.surface === "local-binding") return target === LOCAL_BINDING_TARGET ? { surface: "local-binding", capability: target } : undefined;
 	if (request.surface === "command") return { surface: "command", command: target };
 	return { surface: request.surface, paths: requestPaths(target, request.cwd) };
 }
@@ -443,6 +453,9 @@ function ruleMatches(
 ): boolean {
 	if (target.surface === "network") {
 		return rule.surface === "network" && networkPatternMatches(rule.pattern, target.endpoint, restrict);
+	}
+	if (target.surface === "local-binding") {
+		return rule.surface === "local-binding" && (rule.pattern === "*" || rule.pattern === target.capability);
 	}
 	if (target.surface === "command") {
 		return rule.surface === "command" && commandPatternMatches(rule.pattern, target.command);

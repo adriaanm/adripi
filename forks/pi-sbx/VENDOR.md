@@ -19,7 +19,12 @@ routes in Git history are retired, not additional supported APIs.
    `withScopedPaths` copies a command-local layer without changing session state.
 4. **One escalation API** (`src/inline-escalation.ts`, `src/index.ts`): bash
    `sandbox_permissions`, `justification`, optional `prefix_rule` and
-   `additional_permissions.file_system.{read,write}`. Unknown parameters and
+   `additional_permissions.file_system.{read,write}` and
+   `additional_permissions.network.local_binding: true`. Listener requests use
+   Guardian's distinct `local-binding` capability, disclose all-interface/all-port
+   bind/inbound and direct loopback scope, refuse delegated widening, and restore
+   the baseline after execution. Descendants inherit the profile; restoration
+   does not revoke surviving processes/sockets. Unknown parameters and
    invalid combinations fail without running anything. The separate
    `request_sandbox_exception` tool, legacy `dangerouslyDisableSandbox`, session
    exception overlays, host/network/next-command grant stores and expiry hooks

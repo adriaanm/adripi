@@ -12,7 +12,7 @@ import type { JsonObject } from "./config.ts";
  */
 export const SANDBOX_BROKER_KEY = Symbol.for("pi-guardian:sandbox-broker");
 
-export type SandboxSurface = "command" | "network" | "read" | "write";
+export type SandboxSurface = "command" | "network" | "local-binding" | "read" | "write";
 
 export type SandboxScope = "once" | "session";
 
@@ -177,3 +177,7 @@ export function withScopedPaths(layer: JsonObject, paths: readonly ScopedPath[])
 	}
 	return { ...layer, filesystem };
 }
+
+/** Exact capability name: SRT cannot restrict this grant to a port or interface. */
+export const LOCAL_BINDING_TARGET = "ip-all-interfaces-all-ports-and-loopback";
+export const LOCAL_BINDING_DESCRIPTION = "Allow IP socket bind/listen on all interfaces and ports, and direct loopback connections, for this command and its descendants (including daemons). This is broader than localhost:5037; existing sockets and surviving processes are not revoked when the command ends.";

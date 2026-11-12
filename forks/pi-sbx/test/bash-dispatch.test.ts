@@ -622,6 +622,70 @@ describe("registered bash tool as one execution seam", () => {
     expect(state.sandboxCalls).toHaveLength(0);
   });
 
+  it("reviews the broad listener capability, runs sandboxed, and restores baseline", async () => {
+    const broker = publishBroker();
+    const { tool, ctx } = await start({ allowUnsandboxedCommands: false });
+    const before = state.runtimeCurrent;
+    await invoke(tool, ctx, "adb", { command: "adb start-server", sandbox_permissions: "with_additional_permissions",
+      justification: "start adb on 5037", additional_permissions: { network: { local_binding: true } } });
+    expect(broker.review).toHaveBeenCalledWith(expect.objectContaining({ surface: "local-binding",
+      target: "ip-all-interfaces-all-ports-and-loopback", command: "adb start-server", scope: "once",
+      reason: expect.stringContaining("all interfaces and ports") }));
+    expect(state.localCalls).toHaveLength(0);
+    expect(state.sandboxCalls[0].runtime).toMatchObject({ network: { allowLocalBinding: true } });
+    expect(state.runtimeCurrent).toEqual(before);
+    await invoke(tool, ctx, "next", { command: "echo next" });
+    expect(state.sandboxCalls[1].runtime).toEqual(before);
+  });
+
+  it.each(["deny", "headless", "cancel", "execute-error", "refresh-error"])("keeps listener grants contained on %s", async (failure) => {
+    publishBroker(async () => failure === "deny"
+      ? { kind: "deny", reason: "no listeners", review: { source: "rule", rationale: "no" } }
+      : failure === "headless" ? { kind: "defer", review: { source: "rule", rationale: "ask" } }
+      : { kind: "allow", scope: "once", review: { source: "reviewer", rationale: "yes" } });
+    const { tool, ctx } = await start({}, { hasUI: failure !== "headless" });
+    const before = state.runtimeCurrent;
+    const abort = new AbortController();
+    if (failure === "cancel") abort.abort();
+    if (failure === "execute-error") state.sandboxExecute = async () => { throw new Error("execution failed"); };
+    if (failure === "refresh-error") state.refreshFailures = 1;
+    const action = tool.execute("adb", { command: "adb start-server", sandbox_permissions: "with_additional_permissions",
+      justification: "start adb", additional_permissions: { network: { local_binding: true } } }, abort.signal, undefined, ctx);
+    if (failure === "execute-error") await expect(action).rejects.toThrow("execution failed");
+    else await action;
+    expect(state.runtimeCurrent).toEqual(before);
+    expect(state.localCalls).toHaveLength(0);
+    if (failure !== "execute-error") expect(state.sandboxCalls).toHaveLength(0);
+  });
+
+  it("does not install an approved listener grant when a combined path request is denied", async () => {
+    const broker = publishBroker(async request => request.surface === "local-binding"
+      ? { kind: "allow", scope: "once", review: { source: "rule", rationale: "listeners allowed" } }
+      : { kind: "deny", reason: "cache denied", review: { source: "rule", rationale: "no cache" } });
+    const { tool, ctx } = await start();
+    const before = state.runtimeCurrent;
+    const result = await invoke(tool, ctx, "combined", { command: "adb start-server", sandbox_permissions: "with_additional_permissions",
+      justification: "adb", additional_permissions: { network: { local_binding: true }, file_system: { write: ["/outside-adb-cache"] } } });
+    expect(contentText(result)).toContain("cache denied");
+    expect(broker.requests.map(request => request.surface)).toEqual(["local-binding", "write"]);
+    expect(state.runtimeCurrent).toEqual(before);
+    expect(state.sandboxCalls).toHaveLength(0);
+  });
+
+  it("shows the listener scope to the human when Guardian defers", async () => {
+    publishBroker(async () => ({ kind: "defer", review: { source: "rule", rationale: "ask human" } }));
+    const select = vi.fn(async (title: string, options: string[]) => {
+      expect(title).toContain("all interfaces and ports");
+      expect(title).toContain("surviving processes are not revoked");
+      return options[0];
+    });
+    const { tool, ctx } = await start({}, { select });
+    await invoke(tool, ctx, "adb", { command: "adb start-server", sandbox_permissions: "with_additional_permissions",
+      justification: "adb", additional_permissions: { network: { local_binding: true } } });
+    expect(select).toHaveBeenCalledOnce();
+    expect(state.sandboxCalls).toHaveLength(1);
+  });
+
   it("serializes executions and keeps a scoped grant out of the native gate", async () => {
     const broker = publishBroker(async (request) => request.surface === "write" && request.command === "scoped"
       ? { kind: "allow", scope: "once", review: { rationale: "scoped command", source: "reviewer" } }
@@ -1136,6 +1200,16 @@ describe("registered production child sandbox entry (actual API/SDK backends, mo
       expect(requests).toEqual([expect.objectContaining({ surface: "write", target: canonicalizeTarget(outside, ctx.cwd) })]);
     }); } finally { rmSync(outside, { recursive: true, force: true }); }
   });
+  it("refuses delegated local-binding widening before asking the parent", async () => {
+    await childFixture(async ({ tool, ctx, requests }) => {
+      const result = await invoke(tool, ctx, "bind", { command: "adb start-server", sandbox_permissions: "with_additional_permissions",
+        justification: "adb listener", additional_permissions: { network: { local_binding: true } } });
+      expect(contentText(result)).toContain("cannot widen their local-binding ceiling");
+      expect(requests).toHaveLength(0);
+      expect(state.sandboxCalls).toHaveLength(0);
+    });
+  });
+
   it("delegates exact host admission without publishing a local broker or saving a standing rule", async () => {
     await childFixture(async ({ tool, ctx, requests }) => {
       const result = await invoke(tool, ctx, "host", escalateHost("printf host-child"));

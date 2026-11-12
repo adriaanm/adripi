@@ -93,7 +93,14 @@ file tools, so the agent cannot widen its own policy.
   runtime emit `network-bind` (bind/listen) *and* `network-outbound` (connect)
   rules for that directory, plus `system-socket AF_UNIX`; the directory also
   needs `allowRead`/`allowWrite` for its non-socket files. `allowLocalBinding`
-  adds loopback TCP bind/inbound and connects to `localhost`.
+  adds IP bind/inbound on all interfaces/ports and connects to `localhost` on
+  macOS (SRT 0.0.74), not a localhost-only or port-specific listener grant.
+  For one command, request `additional_permissions.network.local_binding: true`
+  with `sandbox_permissions: "with_additional_permissions"` and a justification.
+  Guardian reviews `local-binding:ip-all-interfaces-all-ports-and-loopback`,
+  separately from outbound `network:` destinations. Global `local-binding:*`
+  deny/defer rules take precedence over trusted project allows. The profile
+  restores afterward, but surviving descendants and sockets keep their authority.
 - **Host-only commands.** Use Guardian's `command:just ios-device-logs:*`
   project rule (below). It pre-authorizes an explicitly requested host execution,
   never reroutes a plain command automatically. `excludedCommands` is retired:

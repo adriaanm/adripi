@@ -10,7 +10,7 @@ import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
  * explanation, never to infer consent.
  */
 
-export type HumanSurface = "command" | "read" | "write" | "network";
+export type HumanSurface = "command" | "read" | "write" | "network" | "local-binding";
 
 export interface HumanRequest {
   surface: HumanSurface;

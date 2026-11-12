@@ -66,6 +66,9 @@ export function buildCredentialHint(output: string): string | undefined {
 }
 
 export function buildTrapHint(output: string, context: HintContext): string | undefined {
+	if (/could not install \*smartsocket\* listener/i.test(output) && DENIAL.test(output)) {
+		return 'The sandbox denied adb TCP listener setup. Re-run this bash call with sandbox_permissions: "with_additional_permissions", additional_permissions: { network: { local_binding: true } }, and a justification. Approval covers IP socket listeners on all interfaces/ports and direct loopback connections, not only localhost:5037. Descendants inherit it; surviving daemons and sockets are not revoked when the command ends.';
+	}
 	const paths = findDeniedPaths(output).filter((path) =>
 		!(context.scratchDir && path.startsWith(context.scratchDir)),
 	);

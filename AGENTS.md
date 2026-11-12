@@ -67,7 +67,11 @@ the agent cannot widen its own policy — the human writes it).
 - Unix sockets: `network.allowUnixSockets: ["/dir"]` grants `network-bind`
   (bind/listen) *and* `network-outbound` (connect) for that directory; the
   directory also needs `allowRead`/`allowWrite` for its non-socket files.
-- Loopback TCP: `network.allowLocalBinding: true`.
+- TCP listeners: `network.allowLocalBinding: true`. On macOS SRT grants bind/inbound
+  on all interfaces/ports and direct loopback connects, not a port-specific grant.
+  A one-command request uses `additional_permissions.network.local_binding: true`
+  through Guardian's `local-binding` surface; descendants inherit the policy and
+  surviving daemons/sockets are not revoked by baseline restoration.
 - Host-only commands: use a trusted Guardian project rule such as
   `command:just some-recipe:*`. It pre-authorizes an explicit inline host request,
   not a plain command. `excludedCommands` and its UI/fallback are retired;
@@ -156,7 +160,9 @@ Two rules follow from that shape and must stay true:
   service no standing permission is saved; there is no fallback policy store.
 - **One public API.** `request_sandbox_exception` is retired, and
   `dangerouslyDisableSandbox` is explicitly rejected. Filesystem overrides
-  support only `additional_permissions.file_system.{read,write}`. Native tools
+  support `additional_permissions.file_system.{read,write}`; TCP listener overrides
+  support `additional_permissions.network.local_binding: true`, with the broad
+  runtime scope disclosed to Guardian and the human. Native tools
   retain their own schemas and request exact-target authority at their gate,
   through the same path authorizer; never rewrite a denied Edit as Bash. Network
   is reviewed by the proxy per connection. Missing/failed Guardian denies rather

@@ -111,6 +111,10 @@ The only model-facing API is on bash itself:
   justification: "Use the required build cache?",
   additional_permissions: { file_system: { write: ["~/.cache/go-build"] } } }
 
+{ command: "adb start-server", sandbox_permissions: "with_additional_permissions",
+  justification: "Allow adb to start its TCP listener?",
+  additional_permissions: { network: { local_binding: true } } }
+
 { command: "git push origin main", sandbox_permissions: "require_escalated",
   justification: "Publish the requested branch?", prefix_rule: ["git", "push"] }
 ```
@@ -123,6 +127,23 @@ and configured deny-write entries are final; other read denies require a
 strictly more-specific reviewed carve-out. Baseline restores in `finally`; failed rollback blocks future execution. Host eligibility,
 host-enabled policy and prefix binding precede Guardian review. Host execution
 is full-host authority, not a credential jail.
+
+For denied TCP listeners, `network.local_binding: true` requests the runtime's
+`allowLocalBinding` capability through Guardian's distinct `local-binding`
+surface, with target `ip-all-interfaces-all-ports-and-loopback`. On macOS the
+pinned runtime permits IP bind/inbound on **all interfaces and ports**, plus
+direct loopback outbound connections. It cannot enforce a localhost:5037-only
+grant. Both reviewer evidence and human UI disclose this scope. Outbound
+`network:localhost:5037` approval does not grant listener authority. A human can
+add `local-binding:ip-all-interfaces-all-ports-and-loopback` to trusted Guardian
+project rules; global `local-binding:*` deny/defer rules still win. Delegated
+commands cannot widen their prepared socket ceiling through this API.
+
+The copied profile applies to this command and its descendants. Restoring the
+baseline governs later commands; it does not revoke existing sockets or a
+surviving daemon's inherited sandbox. Stop daemons explicitly when finished.
+Permanent project capability belongs in human-edited `.pi/sandbox.json` as
+`network.allowLocalBinding: true`, with the same runtime scope.
 
 Unknown network hosts use the same Guardian contract per connection, with no
 allowlist mutation. One UI adapter serializes real defers and standing-save

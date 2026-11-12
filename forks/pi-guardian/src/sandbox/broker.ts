@@ -17,7 +17,7 @@ import type {
  * so a fork/loaded-copy mismatch cannot produce two authorities in one process. */
 export const SANDBOX_BROKER_KEY = Symbol.for("pi-guardian:sandbox-broker");
 
-const SURFACES: ReadonlySet<string> = new Set(["command", "network", "read", "write"]);
+const SURFACES: ReadonlySet<string> = new Set(["command", "network", "local-binding", "read", "write"]);
 const SCOPES: ReadonlySet<string> = new Set(["once", "session"]);
 
 export type SandboxReviewOutcome = {

@@ -76,7 +76,7 @@ test("rejects anything but sandboxExceptions", async () => {
 		[{ permissions: { allow: ["Bash"] } }, /unsupported keys: permissions/],
 		[{ sandboxExceptions: { allow: ["command:git push:*"], mode: "allow" } }, /unsupported sandboxExceptions keys: mode/],
 		[{ sandboxExceptions: { allow: "command:git push:*" } }, /must be an array/],
-		[{ sandboxExceptions: { allow: ["git push"] } }, /expected "<command\|network\|read\|write>:<pattern>"/],
+		[{ sandboxExceptions: { allow: ["git push"] } }, /expected "<command\|network\|local-binding\|read\|write>:<pattern>"/],
 	] as Array<[Record<string, unknown>, RegExp]>) {
 		const root = await project(files);
 		const read = readProjectPolicy(root);

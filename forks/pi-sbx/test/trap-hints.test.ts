@@ -83,3 +83,12 @@ describe("credential failures", () => {
     expect(ordinary).not.toContain("permanently denied");
   });
 });
+
+
+it("explains the broad local-binding request for adb listener denials", () => {
+  const hint = buildTrapHint("F adb: could not install *smartsocket* listener: Operation not permitted", { cwd: "/project" });
+  expect(hint).toContain("local_binding: true");
+  expect(hint).toContain("all interfaces/ports");
+  expect(hint).toContain("surviving daemons");
+  expect(buildTrapHint("F adb: could not install *smartsocket* listener: Address already in use", { cwd: "/project" })).toBeUndefined();
+});

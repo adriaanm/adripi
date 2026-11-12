@@ -328,3 +328,12 @@ supplies the behaviour. When upstream publishes 0.2.0, re-pin `packages.txt`.
 4. `pnpm install --ignore-scripts --frozen-lockfile && pnpm check && node --test`.
 5. Update the version in `packages.txt` and the upstream commit here.
 6. Run `./install.sh` to deploy.
+
+## TCP listener approval
+
+The broker admits a distinct `local-binding` surface with one exact capability,
+`ip-all-interfaces-all-ports-and-loopback`. Rules accept that target or `*`;
+port-shaped requests/rules refuse before review. Global denies/defers still
+precede trusted project allows. Outbound `network:` rules cannot grant listener
+authority. pi-sbx supplies the command and broad SRT scope to the reviewer/human;
+Guardian decides approval and never changes the runtime profile itself.
