@@ -1,3 +1,4 @@
+import { parseShellWords } from "./shell-words.ts";
 import { basename } from "node:path";
 
 /**
@@ -9,7 +10,7 @@ import { basename } from "node:path";
  * runs before the broker reviewer or the human is asked.
  *
  * Safety comes from shape, not from trusting the reviewer alone:
- *   1. one plain command line — no newlines, chaining, redirection, pipes,
+ *   1. one plain invocation — quoted argument newlines are literal; no chaining, redirection, pipes,
  *      substitution or quoting tricks;
  *   2. a known executable, not an interpreter or wrapper that turns its
  *      arguments into another program (including absolute and quoted spellings,
@@ -72,81 +73,11 @@ export function isBannedExecutable(name: string): boolean {
   return versionless !== canonical && BANNED_EXECUTABLES.has(versionless);
 }
 
-/**
- * Split a command line into shell words, rejecting syntax that could run a
- * second command. A quote may contain spaces; everything outside single quotes
- * must not expand (`$`), substitute (backticks) or redirect/chains.
- */
-function parseWords(command: string): { ok: true; words: string[] } | { ok: false; reason: string } {
-  const words: string[] = [];
-  let current = "";
-  let hasCurrent = false;
-  let quote: "'" | '"' | undefined;
-  let escaped = false;
-
-  const push = () => {
-    if (!hasCurrent) return;
-    words.push(current);
-    current = "";
-    hasCurrent = false;
-  };
-
-  for (let index = 0; index < command.length; index += 1) {
-    const char = command[index]!;
-    if (escaped) {
-      current += char;
-      escaped = false;
-      hasCurrent = true;
-      continue;
-    }
-    if (char === "\\" && quote !== "'") {
-      escaped = true;
-      continue;
-    }
-    if (quote) {
-      if (char === quote) {
-        quote = undefined;
-      } else {
-        // Single quotes are literal; a double-quoted `$` or backtick still
-        // expands or substitutes, which is another program.
-        if (quote === '"' && (char === "$" || char === "`")) {
-          return { ok: false, reason: "shell metacharacters are not allowed in a host-command exception" };
-        }
-        current += char;
-      }
-      hasCurrent = true;
-      continue;
-    }
-    if (char === "'" || char === '"') {
-      quote = char;
-      hasCurrent = true;
-      continue;
-    }
-    // Outside quotes every one of these could chain, redirect, background,
-    // substitute or expand into a different program.
-    if (/[;&|<>$`*?{}[\]]/.test(char)) {
-      return { ok: false, reason: "shell metacharacters are not allowed in a host-command exception" };
-    }
-    if (/\s/.test(char)) {
-      push();
-      continue;
-    }
-    current += char;
-    hasCurrent = true;
-  }
-  if (quote) return { ok: false, reason: "unbalanced quotes in the host-command exception" };
-  if (escaped) return { ok: false, reason: "a trailing escape is not a plain command" };
-  push();
-  return { ok: true, words };
-}
-
 /** Why this command cannot be approved for host execution, or the parsed command. */
 export function parseHostCommand(command: string): HostCommandCheck {
   const trimmed = command.trim();
   if (trimmed === "") return { ok: false, reason: "empty command" };
-  if (/[\n\r]/.test(trimmed)) return { ok: false, reason: "multi-line command" };
-  if (/[\u0000-\u001f\u007f]/.test(trimmed)) return { ok: false, reason: "control characters are not allowed in a host command" };
-  const parsed = parseWords(trimmed);
+  const parsed = parseShellWords(trimmed);
   if (!parsed.ok) return parsed;
   if (parsed.words.length === 0) return { ok: false, reason: "empty command" };
   const head = parsed.words[0]!;

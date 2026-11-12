@@ -1,3 +1,4 @@
+import { parseShellWords } from "./shell-words.ts";
 import { homedir } from "node:os";
 import { isAbsolute, join, resolve } from "node:path";
 import {
@@ -56,9 +57,6 @@ const NON_EXACT_HOST = /[\s/\\@?#*\[\],;'"|<>`]/;
 
 /** Bracketed host content that is an IPv6 address rather than a glob class. */
 const IPV6_ADDRESS = /^[0-9a-fA-F:.]+$/;
-
-/** A shell operator, substitution or redirection that turns one command into more. */
-const SHELL_METACHARACTERS = /[;&|<>`$\n\r]/;
 
 /**
  * Commands that run code named later on the line, so approving one approves
@@ -152,31 +150,9 @@ export function builtinSandboxDenyRules(
 		// command, which is RCE-equivalent to a hook.
 		"write:**/.git/config",
 		"write:**/.git/HEAD",
-		// A host-command exception must never be a way to run a second command or
-		// an interpreter. The sandbox refuses these shapes too; this is the
-		// reviewer-side backstop, and none of them can ever be granted.
-		"command:*;*",
-		"command:*&&*",
-		"command:*||*",
-		"command:*|*",
-		"command:*>*",
-		"command:*<*",
-		"command:*$(*",
-		"command:*`*",
-		"command:sh *",
-		"command:bash *",
-		"command:zsh *",
-		"command:dash *",
-		"command:ksh *",
-		"command:fish *",
-		"command:eval *",
-		"command:exec *",
-		"command:source *",
-		"command:env *",
-		"command:sudo *",
-		"command:doas *",
-		"command:xargs *",
-		"command:nohup *",
+		// Command syntax and decoded interpreter names are checked by
+		// sandboxTargetProblem before rules/review. Raw string globs here would
+		// also reject literal punctuation inside quoted commit messages.
 		"write:**/*.pem",
 		"write:**/*.key",
 		"write:**/*.p12",
@@ -224,6 +200,8 @@ export function evaluateSandboxRules(
 	agentDir: string,
 	options: SandboxRuleOptions = {},
 ): SandboxRuleOutcome {
+	const problem = sandboxTargetProblem(request);
+	if (problem) return { outcome: "deny", rule: `invalid target: ${problem}` };
 	const target = normalizeRequestTarget(request);
 	if (!target) return { outcome: "review" };
 
@@ -304,14 +282,14 @@ export function evaluateLayeredSandboxRules(
 
 /**
  * Admit one request target before any rule or the reviewer sees it. A request
- * promises one exact capability; a wildcard, URL, relative path, multi-line
- * command or wrapper command would promise more than the grant can name, so it
+ * promises one exact capability; a wildcard, URL, relative path, command separator
+ * or wrapper command would promise more than the grant can name, so it
  * is refused here rather than narrowed afterwards.
  */
 export function sandboxTargetProblem(request: SandboxExceptionRequest): string | undefined {
 	const target = request.target.trim();
 	if (target === "") return "the target is empty";
-	if (/[\u0000-\u001f\u007f]/.test(target)) {
+	if (request.surface !== "command" && /[\u0000-\u001f\u007f]/.test(target)) {
 		return "the target contains a newline or control character";
 	}
 	if (request.surface === "network") {
@@ -407,10 +385,10 @@ function pathTargetProblem(target: string): string | undefined {
  * prefix would all turn the approved string into arbitrary execution.
  */
 function commandTargetProblem(command: string): string | undefined {
-	if (SHELL_METACHARACTERS.test(command)) {
-		return "a command target is one command line with no shell operators, substitutions or redirections";
-	}
-	const head = command.split(/\s+/)[0] ?? "";
+	const parsed = parseShellWords(command);
+	if (!parsed.ok) return parsed.reason;
+	const head = parsed.words[0] ?? "";
+	if (!/^[A-Za-z0-9_./+-]+$/.test(head)) return "the executable must be a literal command name or path";
 	if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(head)) {
 		return "a command target cannot start with an environment assignment";
 	}
@@ -586,7 +564,7 @@ export function globToRegExp(pattern: string, segmentAware: boolean): RegExp {
 		}
 	}
 	try {
-		return new RegExp(`^${source}$`);
+		return new RegExp(`^${source}$`, "s");
 	} catch {
 		throw new Error(`Malformed sandbox rule glob: ${pattern}`);
 	}

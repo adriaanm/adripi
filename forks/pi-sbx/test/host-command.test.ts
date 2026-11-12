@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { parseShellWords } from "../src/shell-words.ts";
 import { describe, expect, it } from "vitest";
 import { checkPrefixRule, isBannedExecutable, parseHostCommand } from "../src/host-command.ts";
 
@@ -10,6 +13,44 @@ describe("parseHostCommand", () => {
 		});
 		expect(parseHostCommand("  gh pr view 42  ").ok).toBe(true);
 		expect(parseHostCommand("git clone 'https://example.test/a b.git'").ok).toBe(true);
+	});
+
+	it("preserves multiline arguments exactly and agrees with the shell", () => {
+		expect(readFileSync(new URL("../src/shell-words.ts", import.meta.url), "utf8")).toBe(
+			readFileSync(new URL("../../pi-guardian/src/sandbox/shell-words.ts", import.meta.url), "utf8"));
+		for (const quote of ["'", '"']) {
+			const message = "subject\n\nbody with ; | < > and parentheses ()\n";
+			const command = `git -C /workspace commit -q -m ${quote}${message}${quote}`;
+			const parsed = parseHostCommand(command);
+			expect(parsed.ok).toBe(true);
+			if (!parsed.ok) continue;
+			expect(parsed.command.command).toBe(command);
+			expect(parsed.command.argv).toEqual(["git", "-C", "/workspace", "commit", "-q", "-m", message]);
+			expect(checkPrefixRule(parsed.command, ["git", "-C"])).toEqual({ ok: true, pattern: "git -C:*" });
+			const print = `/usr/bin/printf '%s' ${quote}${message}${quote}`;
+			expect(execFileSync("/bin/bash", ["-c", print], { encoding: "utf8" })).toBe(message);
+		}
+		const escaped = String.raw`git commit -m "literal \q \" quote \$HOME"`;
+		const words = parseShellWords(escaped);
+		expect(words).toEqual({ ok: true, words: ["git", "commit", "-m", String.raw`literal \q " quote $HOME`] });
+	});
+
+	it("rejects multiline syntax that adds a command or expansion", () => {
+		for (const command of [
+			'git commit -m "subject\nbody"\necho injected',
+			'git commit -m "subject\n$(echo injected)"',
+			'git commit -m "subject\n`echo injected`"',
+			"git commit -m 'subject\nbody' && echo injected",
+			"git commit -m 'subject\nbody' > /tmp/file",
+			"git commit -m 'subject\nbody' | cat",
+			"git commit -m 'subject\nbody' &",
+			'git commit -m "subject\nbody"; echo injected',
+			"git commit -m 'subject\nbody",
+			"git commit -m 'subject\rbody'",
+			"git commit -m 'subject\u0000body'",
+			"git commit -m foo\\\nbar",
+			'git commit -m "foo\\\nbar"',
+		]) expect(parseHostCommand(command).ok, command).toBe(false);
 	});
 
 	it("refuses anything that could run a second command", () => {

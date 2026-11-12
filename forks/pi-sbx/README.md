@@ -126,7 +126,11 @@ mutates baseline or authorizes recursive traversal. Mandatory read/write locks
 and configured deny-write entries are final; other read denies require a
 strictly more-specific reviewed carve-out. Baseline restores in `finally`; failed rollback blocks future execution. Host eligibility,
 host-enabled policy and prefix binding precede Guardian review. Host execution
-is full-host authority, not a credential jail.
+is full-host authority, not a credential jail. Quoted arguments may contain
+literal newlines (for example a multiline `git commit -m` message); unquoted
+newlines, line continuations and substitutions still refuse. The sandbox and
+Guardian parse the same shell-word grammar and execute the reviewed string
+without rewriting it. Local commits should normally run without escalation.
 
 For denied TCP listeners, `network.local_binding: true` requests the runtime's
 `allowLocalBinding` capability through Guardian's distinct `local-binding`

@@ -337,3 +337,12 @@ port-shaped requests/rules refuse before review. Global denies/defers still
 precede trusted project allows. Outbound `network:` rules cannot grant listener
 authority. pi-sbx supplies the command and broad SRT scope to the reviewer/human;
 Guardian decides approval and never changes the runtime profile itself.
+
+## Quoted multiline host arguments
+
+`src/sandbox/shell-words.ts` mirrors pi-sbx's plain-command parser. Guardian admits
+quoted literal LF while refusing command separators, continuations, expansions,
+and decoded wrapper names. Syntax admission replaces built-in raw command globs
+that falsely rejected literal punctuation in commit messages. Explicit user
+command denies still match the original text. Command glob matching spans quoted
+newlines, and prefix rules keep their space-boundary semantics.

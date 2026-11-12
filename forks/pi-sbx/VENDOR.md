@@ -5,6 +5,13 @@ Pi bash sandbox. License: see `LICENSE`. Base is upstream except for the deltas
 below. These describe current source through round 2's guarded-launch/provider milestone; old grant/exclusion/supervisor
 routes in Git history are retired, not additional supported APIs.
 
+## Quoted multiline host arguments
+
+The host shape gate accepts literal LF inside balanced single/double quotes.
+`src/shell-words.ts` mirrors Guardian's parser; regression tests check both copies
+and shell argv. Unquoted newlines, line continuations, substitutions and controls
+still refuse. Prefix matching and execution keep the original reviewed bytes.
+
 ## Current deltas
 
 1. **Scratch** (`src/scratch.ts`, index wiring/tests): private session temp

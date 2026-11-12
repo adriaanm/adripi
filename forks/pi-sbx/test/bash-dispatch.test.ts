@@ -622,6 +622,15 @@ describe("registered bash tool as one execution seam", () => {
     expect(state.sandboxCalls).toHaveLength(0);
   });
 
+  it("reviews and executes the exact quoted multiline host command", async () => {
+    const broker = publishBroker();
+    const { tool, ctx } = await start();
+    const command = 'git -C /workspace commit -q -m "subject\n\nbody with ; punctuation\n"';
+    await invoke(tool, ctx, "multiline", escalateHost(command));
+    expect(broker.requests[0].target).toBe(command);
+    expect(state.localCalls.map(call => call.command)).toEqual([command]);
+  });
+
   it("reviews the broad listener capability, runs sandboxed, and restores baseline", async () => {
     const broker = publishBroker();
     const { tool, ctx } = await start({ allowUnsandboxedCommands: false });

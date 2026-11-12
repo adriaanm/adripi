@@ -138,7 +138,9 @@ ends. Those remain explicit containment requirements.
 
 Host escalation honors `allowUnsandboxedCommands` and checks one plain command:
 no chaining, redirection, substitution, unquoted glob/brace expansion, control
-characters, environment-assignment heads, interpreters or known wrappers.
+characters other than literal LF inside quotes, environment-assignment heads,
+interpreters or known wrappers. Quoted multiline arguments remain one invocation;
+unquoted newlines and line continuations refuse.
 `prefix_rule` must describe a literal prefix of this command, not another one.
 This rejects known general-code execution shapes; it does not classify every
 executable's capabilities or resolve every executable alias. Package managers,

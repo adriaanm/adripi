@@ -122,7 +122,7 @@ export function createSandboxBroker(options: SandboxBrokerOptions): SandboxBroke
 			}
 
 			// An exception grants one exact capability. A wildcard, URL, relative path,
-			// multi-line command or wrapper shape would promise more than the eventual
+			// command separator or wrapper shape would promise more than the eventual
 			// grant can name, so refuse it before a rule or the reviewer can reason
 			// about a target that can never be enforced exactly.
 			const inadmissible = sandboxTargetProblem(request);

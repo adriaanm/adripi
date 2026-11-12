@@ -534,3 +534,17 @@ test("local binding is a distinct broad capability with deny/defer precedence", 
   }
   assert.equal(reviews, 1);
 });
+
+
+test("quoted multiline commit arguments pass admission and keep standing-rule matching", async () => {
+  const command = 'git -C /workspace commit -q -m "subject\n\nbody; literal ()\n"';
+  const broker = createSandboxBroker({ agentDir, rules: { ...emptyRules, allow: ["command:git -C:*"] },
+    review: async () => { throw new Error("standing rule should decide"); } });
+  assert.equal((await broker.review(request({ surface: "command", target: command }))).kind, "allow");
+  assert.equal(evaluateSandboxRules({ ...emptyRules, allow: ["command:git *"] },
+    request({ surface: "command", target: command }), agentDir).outcome, "allow");
+  for (const unsafe of [command + "\necho injected", command + " && echo injected",
+    'git commit -m "subject\n$(echo injected)"', "git commit -m foo\\\nbar", "'bash' -c 'echo\ninjected'"]) {
+    assert.equal((await broker.review(request({ surface: "command", target: unsafe }))).kind, "deny", unsafe);
+  }
+});
